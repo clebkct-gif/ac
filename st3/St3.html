@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Videokê Web Player — ST3 / KAR / MID</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            stage: {
+              bg: '#090b10',
+              panel: '#121620',
+              border: '#1f2636',
+              accent: '#3b82f6',
+              gold: '#fbbf24',
+              sing: '#38bdf8'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Customizações finas para o efeito Karaokê e barra de rolagem discreta */
+    body {
+      background-color: #090b10;
+      color: #f8fafc;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Gradiente de preenchimento progressivo de sílaba */
+    .syllable-active {
+      background: linear-gradient(90deg, #38bdf8 var(--fill, 0%), #f8fafc var(--fill, 0%));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 24px rgba(56, 189, 248, 0.35);
+    }
+
+    .syllable-done {
+      color: #38bdf8;
+      text-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
+    }
+
+    .syllable-pending {
+      color: #f1f5f9;
+    }
+
+    /* Scrollbar discreta para playlist */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090b10;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1f2636;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Range input customizado */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #1e293b;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      background: #38bdf8;
+      margin-top: -5px;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased overflow-x-hidden">
+
+  <!-- Cabeçalho Minimalista -->
+  <header class="w-full border-b border-stage-border bg-stage-panel/70 backdrop-blur-md px-4 py-3 sm:px-6 flex flex-wrap items-center justify-between gap-3 z-20">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">Videokê <span class="text-sky-400">Stage</span></h1>
+        <p class="text-[11px] text-slate-400">Suporte .ST3 • .KAR • .MID</p>
+      </div>
+    </div>
+
+    <!-- Ações Rápidas: Abrir Arquivos & Demo -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <button id="btnDemo" class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs sm:text-sm font-medium transition flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+        <span>Testar Demo</span>
+      </button>
+
+      <label for="fileInput" class="cursor-pointer px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs sm:text-sm font-semibold transition shadow-md shadow-sky-500/20 flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+        </svg>
+        <span>Abrir Arquivos</span>
+      </label>
+      <input type="file" id="fileInput" accept=".st3,.kar,.mid,.midi" multiple class="hidden">
+
+      <button id="btnTogglePlaylist" class="p-2 rounded-xl bg-stage-panel border border-stage-border hover:border-slate-600 text-slate-300 transition relative" title="Fila de Músicas">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z"/>
+        </svg>
+        <span id="playlistBadge" class="hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-sky-500 text-slate-950 text-[10px] font-bold flex items-center justify-center">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Área Principal (Palco + Fila Lateral Discreta) -->
+  <main id="dropZone" class="flex-1 relative flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- Overlay de Drag and Drop -->
+    <div id="dragOverlay" class="hidden absolute inset-0 z-40 bg-slate-950/90 backdrop-blur-sm border-2 border-dashed border-sky-400 m-4 rounded-3xl flex flex-col items-center justify-center pointer-events-none">
+      <div class="w-16 h-16 rounded-2xl bg-sky-500/20 text-sky-400 flex items-center justify-center mb-4">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 8.25H7.5a2.25 2.25 0 00-2.25 2.25v9a2.25 2.25 0 002.25 2.25h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25H15m0-3l-3-3m0 0l-3 3m3-3V15"/>
+        </svg>
+      </div>
+      <p class="text-xl font-bold text-white">Solte seus arquivos de Videokê aqui</p>
+      <p class="text-sm text-slate-400 mt-1">Formatos aceitos: .ST3, .KAR e .MID</p>
+    </div>
+
+    <!-- Visor Central do Videokê -->
+    <section class="flex-1 flex flex-col items-center justify-center px-4 sm:px-10 py-6 relative">
+
+      <!-- Barra de Info da Música Atual -->
+      <div id="songInfoBar" class="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 mb-4 px-4 py-2.5 rounded-2xl bg-stage-panel/60 border border-stage-border/80">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="formatTag" class="px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-slate-800 text-slate-300">PRONTO</span>
+          <h2 id="songTitle" class="text-sm sm:text-base font-semibold text-white truncate">Nenhuma música carregada</h2>
+        </div>
+        <div class="flex items-center gap-3 text-xs text-slate-400">
+          <span id="songBpm">120 BPM</span>
+          <span>•</span>
+          <span id="melodyChannelInfo">Guia: Canal 1</span>
+        </div>
+      </div>
+
+      <!-- Notificação / Aviso Técnico (Ex: ST3 Criptografado) -->
+      <div id="noticeBox" class="hidden w-full max-w-3xl mb-6 p-4 sm:p-5 rounded-2xl bg-amber-950/40 border border-amber-500/40 text-amber-100 shadow-xl">
+        <div class="flex items-start gap-3">
+          <svg class="w-6 h-6 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+          </svg>
+          <div class="flex-1 text-sm">
+            <h3 id="noticeTitle" class="font-bold text-amber-300 text-base mb-1">Aviso sobre arquivo .ST3</h3>
+            <p id="noticeText" class="text-amber-100/90 leading-relaxed"></p>
+            <div id="extractedTextContainer" class="hidden mt-3 p-3 rounded-xl bg-black/40 border border-amber-500/20 max-h-36 overflow-y-auto text-xs font-mono text-slate-300 whitespace-pre-wrap"></div>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button id="btnNoticeDemo" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs transition">
+                Carregar Música Demo Agora
+              </button>
+              <button id="btnCloseNotice" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-amber-200 text-xs transition">
+                Fechar aviso
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Palco de Letras (Tela Grande) -->
+      <div id="lyricsStage" class="w-full max-w-5xl flex-1 min-h-[280px] sm:min-h-[340px] rounded-3xl bg-gradient-to-b from-stage-panel/90 to-[#07090e] border border-stage-border shadow-2xl flex flex-col items-center justify-center p-6 sm:p-12 text-center relative overflow-hidden">
+
+        <!-- Brilho ambiente sutil -->
+        <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-48 bg-sky-500/10 blur-3xl rounded-full pointer-events-none"></div>
+
+        <!-- Estado Inicial Vazio -->
+        <div id="emptyState" class="flex flex-col items-center max-w-md">
+          <div class="w-16 h-16 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center mb-4 text-sky-400">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+            </svg>
+          </div>
+          <h3 class="text-xl sm:text-2xl font-bold text-white mb-2">Pronto para cantar!</h3>
+          <p class="text-sm text-slate-400 mb-6 leading-relaxed">
+            Arraste seus arquivos <strong class="text-slate-200">.ST3</strong>, <strong class="text-slate-200">.KAR</strong> ou <strong class="text-slate-200">.MID</strong> para esta tela, ou experimente a música de demonstração.
+          </p>
+          <div class="flex flex-wrap justify-center gap-3">
+            <button id="btnEmptyDemo" class="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm transition shadow-lg shadow-sky-500/20">
+              Testar com Música Demo
+            </button>
+            <label for="fileInput" class="cursor-pointer px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-medium text-sm transition border border-slate-700">
+              Selecionar Arquivo
+            </label>
+          </div>
+        </div>
+
+        <!-- Exibição das Letras Ativas -->
+        <div id="activeLyricsContainer" class="hidden w-full flex flex-col items-center justify-center gap-6 sm:gap-10 z-10">
+
+          <!-- Contagem Regressiva Visual (Bolinhas) -->
+          <div id="countdownDots" class="h-8 flex items-center justify-center gap-3 opacity-0 transition-opacity duration-200">
+            <span id="dot1" class="w-4 h-4 rounded-full bg-slate-700 transition-all duration-150"></span>
+            <span id="dot2" class="w-4 h-4 rounded-full bg-slate-700 transition-all duration-150"></span>
+            <span id="dot3" class="w-4 h-4 rounded-full bg-slate-700 transition-all duration-150"></span>
+            <span id="dot4" class="w-4 h-4 rounded-full bg-slate-700 transition-all duration-150"></span>
+          </div>
+
+          <!-- Linha Atual (Destaque Principal) -->
+          <div id="currentLineDisplay" class="text-2xl sm:text-4xl md:text-5xl font-extrabold tracking-tight leading-snug min-h-[3.5rem] flex flex-wrap justify-center items-center">
+            <!-- Sílabas injetadas dinamicamente -->
+          </div>
+
+          <!-- Próxima Linha (Prévia) -->
+          <div id="nextLineDisplay" class="text-lg sm:text-2xl md:text-3xl font-semibold text-slate-400/80 tracking-tight min-h-[2.5rem] max-w-4xl">
+            <!-- Próxima frase -->
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- Painel Lateral Discreto: Fila / Playlist -->
+    <aside id="playlistDrawer" class="hidden w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-stage-border bg-stage-panel/95 backdrop-blur-md flex flex-col max-h-72 lg:max-h-none z-20">
+      <div class="p-4 border-b border-stage-border flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="font-semibold text-sm text-white">Fila de Músicas</span>
+          <span id="playlistCountText" class="text-xs text-slate-400">(0)</span>
+        </div>
+        <button id="btnClearPlaylist" class="text-xs text-slate-400 hover:text-rose-400 transition">Limpar</button>
+      </div>
+      <ul id="playlistItems" class="flex-1 overflow-y-auto p-2 space-y-1">
+        <li class="text-xs text-slate-500 text-center py-8">Nenhuma música na fila.</li>
+      </ul>
+    </aside>
+  </main>
+
+  <!-- Barra de Controles Inferior -->
+  <footer class="w-full border-t border-stage-border bg-stage-panel/95 backdrop-blur-md px-4 py-3.5 sm:px-6 z-30">
+    <div class="max-w-6xl mx-auto flex flex-col gap-3">
+
+      <!-- Linha 1: Barra de Progresso Interativa -->
+      <div class="flex items-center gap-3">
+        <span id="currentTimeLabel" class="text-xs font-mono text-slate-400 w-11 text-right">00:00</span>
+        <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1" class="flex-1">
+        <span id="totalTimeLabel" class="text-xs font-mono text-slate-400 w-11">00:00</span>
+      </div>
+
+      <!-- Linha 2: Controles de Reprodução, Melodia Guia, Tom e Andamento -->
+      <div class="flex flex-wrap items-center justify-between gap-4">
+
+        <!-- Play / Pause / Stop -->
+        <div class="flex items-center gap-2.5">
+          <button id="btnPlayPause" class="w-12 h-12 rounded-2xl bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 flex items-center justify-center shadow-lg shadow-sky-500/25 transition" title="Tocar / Pausar">
+            <svg id="iconPlay" class="w-6 h-6 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="iconPause" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          </button>
+
+          <button id="btnStop" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 flex items-center justify-center border border-slate-700 transition" title="Parar">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+          </button>
+        </div>
+
+        <!-- Controles Musicais: Melodia Guia, Tom e Velocidade -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-4">
+
+          <!-- Botão Melodia Guia (Voz) -->
+          <button id="btnGuideMelody" class="px-3 py-2 rounded-xl bg-sky-500/15 border border-sky-500/40 text-sky-300 text-xs font-semibold flex items-center gap-2 transition hover:bg-sky-500/25" title="Ativar ou silenciar a flauta/piano guia da voz">
+            <span id="guideIndicator" class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+            <span>Melodia Guia: ON</span>
+          </button>
+
+          <!-- Controle de Tom (Transpose) -->
+          <div class="flex items-center gap-1.5 bg-slate-900/90 border border-slate-800 rounded-xl px-2.5 py-1.5">
+            <span class="text-[11px] text-slate-400 font-medium mr-1">Tom</span>
+            <button id="btnToneDown" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center">-</button>
+            <span id="toneValue" class="text-xs font-mono font-bold text-white w-7 text-center">0</span>
+            <button id="btnToneUp" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center">+</button>
+          </div>
+
+          <!-- Controle de Velocidade (Tempo) -->
+          <div class="flex items-center gap-1.5 bg-slate-900/90 border border-slate-800 rounded-xl px-2.5 py-1.5">
+            <span class="text-[11px] text-slate-400 font-medium mr-1">Ritmo</span>
+            <button id="btnTempoDown" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center">-</button>
+            <span id="tempoValue" class="text-xs font-mono font-bold text-white w-10 text-center">100%</span>
+            <button id="btnTempoUp" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center">+</button>
+          </div>
+
+          <!-- Controle de Volume -->
+          <div class="hidden sm:flex items-center gap-2 bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-1.5">
+            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z"/>
+            </svg>
+            <input type="range" id="volumeSlider" min="0" max="1" step="0.02" value="0.8" class="w-20">
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Lógica Completa: Parser MIDI/ST3, Sintetizador Web Audio e Sincronizador de Karaokê -->
+  <script>
+    /**
+     * ============================================================================
+     * 1. PARSER BINÁRIO PARA MIDI (.MID, .KAR) E REAL ORCHE (.ST3)
+     * ============================================================================
+     */
+    class KaraokeParser {
+      static parseBuffer(arrayBuffer, fileName) {
+        const bytes = new Uint8Array(arrayBuffer);
+        const ext = fileName.split('.').pop().toLowerCase();
+
+        // Procura assinatura padrão MIDI 'MThd' (0x4D, 0x54, 0x68, 0x64)
+        let mthdOffset = this.findSequence(bytes, [0x4D, 0x54, 0x68, 0x64]);
+
+        if (mthdOffset === -1) {
+          // Arquivo .ST3 compactado/criptografado proprietário (sem MThd exposto)
+          const extractedStrings = this.extractReadableStrings(bytes);
+          return {
+            status: 'encrypted_st3',
+            fileName,
+            ext,
+            extractedText: extractedStrings
+          };
+        }
+
+        // Extrai a fatia válida a partir de MThd
+        const midiBytes = bytes.slice(mthdOffset);
+        const parsedMidi = this.parseStandardMidi(midiBytes);
+
+        return {
+          status: 'ok',
+          fileName,
+          ext,
+          isEmbeddedSt3: (ext === 'st3' && mthdOffset > 0),
+          ...parsedMidi
+        };
+      }
+
+      static findSequence(bytes, seq) {
+        const limit = bytes.length - seq.length;
+        for (let i = 0; i <= limit; i++) {
+          let match = true;
+          for (let j = 0; j < seq.length; j++) {
+            if (bytes[i + j] !== seq[j]) {
+              match = false;
+              break;
+            }
+          }
+          if (match) return i;
+        }
+        return -1;
+      }
+
+      // Extrai trechos de texto legível (Latin-1 / ASCII) caso o ST3 esteja cifrado
+      static extractReadableStrings(bytes) {
+        let current = '';
+        const chunks = [];
+        for (let i = 0; i < bytes.length; i++) {
+          const b = bytes[i];
+          const isPrintable = (b >= 32 && b <= 126) || (b >= 192 && b <= 255) || b === 10 || b === 13;
+          if (isPrintable) {
+            current += String.fromCharCode(b);
+          } else {
+            if (current.trim().length >= 4) {
+              chunks.push(current.trim());
+            }
+            current = '';
+          }
+        }
+        if (current.trim().length >= 4) chunks.push(current.trim());
+        return chunks.join(' • ').slice(0, 1200);
+      }
+
+      static parseStandardMidi(bytes) {
+        let pos = 0;
+        const readUint32 = () => {
+          const val = ((bytes[pos] << 24) >>> 0) + (bytes[pos + 1] << 16) + (bytes[pos + 2] << 8) + bytes[pos + 3];
+          pos += 4;
+          return val;
+        };
+        const readUint16 = () => {
+          const val = (bytes[pos] << 8) + bytes[pos + 1];
+          pos += 2;
+          return val;
+        };
+        const readVarLen = () => {
+          let value = 0;
+          let b;
+          do {
+            b = bytes[pos++];
+            value = (value << 7) | (b & 0x7F);
+          } while (b & 0x80 && pos < bytes.length);
+          return value;
+        };
+
+        // Cabeçalho MThd
+        pos += 4; // 'MThd'
+        const headerLen = readUint32();
+        const format = readUint16();
+        const numTracks = readUint16();
+        const division = readUint16();
+        pos = 8 + headerLen;
+
+        const ticksPerBeat = (division & 0x8000) ? 480 : division;
+        const rawEvents = [];
+
+        // Leitura das trilhas MTrk
+        for (let t = 0; t < numTracks && pos < bytes.length - 8; t++) {
+          if (bytes[pos] !== 0x4D || bytes[pos + 1] !== 0x54 || bytes[pos + 2] !== 0x72 || bytes[pos + 3] !== 0x6B) {
+            // Procura próximo MTrk se houver padding
+            const nextTrk = this.findSequence(bytes.slice(pos), [0x4D, 0x54, 0x72, 0x6B]);
+            if (nextTrk === -1) break;
+            pos += nextTrk;
+          }
+          pos += 4; // 'MTrk'
+          const trackLen = readUint32();
+          const trackEnd = Math.min(pos + trackLen, bytes.length);
+
+          let absTick = 0;
+          let runningStatus = 0;
+
+          while (pos < trackEnd) {
+            const delta = readVarLen();
+            absTick += delta;
+            if (pos >= trackEnd) break;
+
+            let statusByte = bytes[pos];
+            if (statusByte < 0x80) {
+              statusByte = runningStatus;
+            } else {
+              pos++;
+              if (statusByte < 0xF0) runningStatus = statusByte;
+            }
+
+            if (statusByte === 0xFF) {
+              // Meta Event
+              const metaType = bytes[pos++];
+              const metaLen = readVarLen();
+              const metaData = bytes.slice(pos, pos + metaLen);
+              pos += metaLen;
+
+              if (metaType === 0x51 && metaLen === 3) {
+                // Set Tempo (microsegundos por semínima)
+                const mpqn = (metaData[0] << 16) | (metaData[1] << 8) | metaData[2];
+                rawEvents.push({ tick: absTick, type: 'tempo', mpqn });
+              } else if (metaType === 0x01 || metaType === 0x05) {
+                // Text (0x01) ou Lyric (0x05)
+                const text = this.decodeLatin1(metaData);
+                rawEvents.push({ tick: absTick, type: 'lyric', metaType, text });
+              } else if (metaType === 0x2F) {
+                break; // End of Track
+              }
+            } else if (statusByte === 0xF0 || statusByte === 0xF7) {
+              // SysEx
+              const len = readVarLen();
+              pos += len;
+            } else {
+              const cmd = statusByte & 0xF0;
+              const ch = statusByte & 0x0F;
+              if (cmd === 0xC0 || cmd === 0xD0) {
+                const param1 = bytes[pos++];
+                if (cmd === 0xC0) {
+                  rawEvents.push({ tick: absTick, type: 'program', channel: ch, program: param1 });
+                }
+              } else {
+                const param1 = bytes[pos++];
+                const param2 = bytes[pos++];
+                if (cmd === 0x90 && param2 > 0) {
+                  rawEvents.push({ tick: absTick, type: 'noteOn', channel: ch, note: param1, velocity: param2 });
+                } else if (cmd === 0x80 || (cmd === 0x90 && param2 === 0)) {
+                  rawEvents.push({ tick: absTick, type: 'noteOff', channel: ch, note: param1 });
+                }
+              }
+            }
+          }
+          pos = trackEnd;
+        }
+
+        // Ordena todos os eventos cronologicamente por tick
+        rawEvents.sort((a, b) => a.tick - b.tick);
+
+        // Converte ticks em segundos reais considerando mudanças de andamento (Tempo Map)
+        let currentMpqn = 500000; // Padrão: 120 BPM
+        let lastTick = 0;
+        let currentTimeSec = 0;
+        let initialBpm = 120;
+        let foundFirstTempo = false;
+
+        const timedNotes = [];
+        const activeNotes = new Map();
+        const rawLyrics = [];
+        const channelNoteCounts = new Array(16).fill(0);
+
+        for (const ev of rawEvents) {
+          const deltaTicks = ev.tick - lastTick;
+          if (deltaTicks > 0) {
+            currentTimeSec += (deltaTicks / ticksPerBeat) * (currentMpqn / 1000000);
+            lastTick = ev.tick;
+          }
+
+          if (ev.type === 'tempo') {
+            currentMpqn = ev.mpqn;
+            if (!foundFirstTempo) {
+              initialBpm = Math.round(60000000 / currentMpqn);
+              foundFirstTempo = true;
+            }
+          } else if (ev.type === 'noteOn') {
+            const key = `${ev.channel}_${ev.note}`;
+            activeNotes.set(key, { startTime: currentTimeSec, velocity: ev.velocity });
+            if (ev.channel !== 9) channelNoteCounts[ev.channel]++;
+          } else if (ev.type === 'noteOff') {
+            const key = `${ev.channel}_${ev.note}`;
+            const startObj = activeNotes.get(key);
+            if (startObj) {
+              const duration = Math.max(0.06, currentTimeSec - startObj.startTime);
+              timedNotes.push({
+                channel: ev.channel,
+                note: ev.note,
+                velocity: startObj.velocity,
+                startTime: startObj.startTime,
+                endTime: startObj.startTime + duration,
+                duration
+              });
+              activeNotes.delete(key);
+            }
+          } else if (ev.type === 'lyric') {
+            rawLyrics.push({
+              time: currentTimeSec,
+              metaType: ev.metaType,
+              text: ev.text
+            });
+          }
+        }
+
+        // Ordena notas por tempo de início
+        timedNotes.sort((a, b) => a.startTime - b.startTime);
+
+        // Detecta canal provável da Melodia Guia (geralmente canal 3 [ch 4] ou canal 0 [ch 1])
+        let melodyChannel = 0;
+        if (channelNoteCounts[3] > 10) melodyChannel = 3;
+        else if (channelNoteCounts[0] > 10) melodyChannel = 0;
+        else {
+          let maxNotes = 0;
+          for (let c = 0; c < 16; c++) {
+            if (c !== 9 && channelNoteCounts[c] > maxNotes) {
+              maxNotes = channelNoteCounts[c];
+              melodyChannel = c;
+            }
+          }
+        }
+
+        // Processa e limpa eventos de letra (ignorando metadados @KMIDI KARAOKE FILE, @T, @L, etc.)
+        const hasType05 = rawLyrics.some(l => l.metaType === 0x05);
+        const filteredLyrics = rawLyrics.filter(l => {
+          if (hasType05 && l.metaType !== 0x05) return false;
+          const t = l.text.trim();
+          if (t.startsWith('@')) return false;
+          return t.length > 0 || l.text.includes('\r') || l.text.includes('\n');
+        });
+
+        const lyricLines = this.buildLyricLines(filteredLyrics);
+        const totalDuration = Math.max(
+          timedNotes.length ? timedNotes[timedNotes.length - 1].endTime + 1.5 : 0,
+          lyricLines.length ? lyricLines[lyricLines.length - 1].endTime + 2.0 : 0,
+          10
+        );
+
+        return {
+          bpm: initialBpm,
+          notes: timedNotes,
+          lyricLines,
+          melodyChannel,
+          duration: totalDuration
+        };
+      }
+
+      static decodeLatin1(uint8Arr) {
+        try {
+          return new TextDecoder('iso-8859-1').decode(uint8Arr);
+        } catch (e) {
+          let str = '';
+          for (let i = 0; i < uint8Arr.length; i++) str += String.fromCharCode(uint8Arr[i]);
+          return str;
+        }
+      }
+
+      // Organiza sílabas em frases/linhas estilo Videokê
+      static buildLyricLines(events) {
+        if (!events.length) return [];
+
+        const lines = [];
+        let currentLine = [];
+
+        for (let i = 0; i < events.length; i++) {
+          let raw = events[i].text;
+          const time = events[i].time;
+
+          // Convenções .KAR: '/' quebra linha, '\' limpa tela/nova estrofe, '\r' ou '\n' quebra linha
+          const startsNewLine = raw.startsWith('/') || raw.startsWith('\\') || raw.startsWith('\r') || raw.startsWith('\n');
+          let cleanText = raw.replace(/^[\/\\]+/, '').replace(/[\r\n]+/g, ' ');
+
+          if (startsNewLine && currentLine.length > 0) {
+            lines.push(currentLine);
+            currentLine = [];
+          }
+
+          if (cleanText.length > 0) {
+            currentLine.push({
+              text: cleanText,
+              startTime: time,
+              endTime: time + 0.45
+            });
+          }
+
+          // Quebra automática se a linha ficar muito longa (> 42 caracteres) e terminar com espaço
+          const lineChars = currentLine.reduce((acc, s) => acc + s.text.length, 0);
+          if (lineChars > 42 && cleanText.endsWith(' ')) {
+            lines.push(currentLine);
+            currentLine = [];
+          }
+        }
+
+        if (currentLine.length > 0) lines.push(currentLine);
+
+        // Calcula tempos exatos de término de cada sílaba e de cada linha
+        const structuredLines = lines.map((syllables, lineIdx) => {
+          for (let s = 0; s < syllables.length; s++) {
+            const nextSyl = syllables[s + 1];
+            const nextLineFirstSyl = lines[lineIdx + 1]?.[0];
+            if (nextSyl) {
+              syllables[s].endTime = Math.max(syllables[s].startTime + 0.08, nextSyl.startTime);
+            } else if (nextLineFirstSyl) {
+              syllables[s].endTime = Math.min(syllables[s].startTime + 1.2, nextLineFirstSyl.startTime);
+            } else {
+              syllables[s].endTime = syllables[s].startTime + 1.0;
+            }
+          }
+          return {
+            syllables,
+            startTime: syllables[0].startTime,
+            endTime: syllables[syllables.length - 1].endTime
+          };
+        });
+
+        return structuredLines;
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 2. GERADOR DE MÚSICA DEMO EMBUTIDA ("PARABÉNS PRA VOCÊ" + BASE INSTRUMENTAL)
+     * ============================================================================
+     */
+    function createDemoSong() {
+      // Melodia e acompanhamento em Fá Maior, 110 BPM
+      const beat = 0.52; // ~115 BPM
+      const notes = [];
+      const lyrics = [];
+
+      // Acordes de acompanhamento (Canal 1 = Piano Elétrico, Canal 2 = Baixo)
+      const addChord = (startBeat, durBeats, midiNotes) => {
+        const t0 = startBeat * beat;
+        const dur = durBeats * beat * 0.92;
+        midiNotes.forEach((n, idx) => {
+          notes.push({
+            channel: idx === 0 ? 1 : 2, // Baixo na tônica, piano nas demais
+            note: n,
+            velocity: idx === 0 ? 85 : 65,
+            startTime: t0,
+            endTime: t0 + dur,
+            duration: dur
+          });
+        });
+      };
+
+      // Bateria básica (Canal 9)
+      for (let b = 0; b < 32; b++) {
+        const t = b * beat;
+        const isDownbeat = (b % 3 === 0);
+        notes.push({
+          channel: 9,
+          note: isDownbeat ? 36 : 42, // Bumbo no 1, Chimbal nos tempos 2 e 3
+          velocity: isDownbeat ? 90 : 55,
+          startTime: t,
+          endTime: t + 0.15,
+          duration: 0.15
+        });
+      }
+
+      // Acompanhamento harmônico (valsa 3/4)
+      addChord(0, 3, [48, 60, 64, 67]);   // Intro C7
+      addChord(3, 3, [41, 57, 60, 65]);   // F: Pa-ra-béns pra vo-
+      addChord(6, 3, [48, 55, 60, 64]);   // C: -cê
+      addChord(9, 3, [48, 58, 64, 67]);   // C7: nes-ta da-ta que-
+      addChord(12, 3, [41, 57, 60, 65]);  // F: -ri-da
+      addChord(15, 3, [41, 60, 65, 69]);  // F7: mui-tas fe-li-ci-
+      addChord(18, 3, [46, 58, 62, 65]);  // Bb: -da-des
+      addChord(21, 3, [41, 57, 60, 65]);  // F: mui-tos a-nos de
+      addChord(24, 4, [48, 55, 60, 65]);  // C7 -> F: vi-da!
+
+      // Melodia Guia (Canal 0) + Sílabas sincronizadas
+      const melodyData = [
+        // Frase 1
+        { b: 2.0, d: 0.75, n: 60, syl: 'Pa-', line: 0 },
+        { b: 2.75, d: 0.25, n: 60, syl: 'ra-', line: 0 },
+        { b: 3.0, d: 1.0, n: 62, syl: 'béns ', line: 0 },
+        { b: 4.0, d: 1.0, n: 60, syl: 'pra ', line: 0 },
+        { b: 5.0, d: 1.0, n: 65, syl: 'vo-', line: 0 },
+        { b: 6.0, d: 2.0, n: 64, syl: 'cê', line: 0 },
+
+        // Frase 2
+        { b: 8.0, d: 0.75, n: 60, syl: 'Nes-', line: 1 },
+        { b: 8.75, d: 0.25, n: 60, syl: 'ta ', line: 1 },
+        { b: 9.0, d: 1.0, n: 62, syl: 'da-', line: 1 },
+        { b: 10.0, d: 1.0, n: 60, syl: 'ta ', line: 1 },
+        { b: 11.0, d: 1.0, n: 67, syl: 'que-', line: 1 },
+        { b: 12.0, d: 2.0, n: 65, syl: 'ri-da!', line: 1 },
+
+        // Frase 3
+        { b: 14.0, d: 0.75, n: 60, syl: 'Mui-', line: 2 },
+        { b: 14.75, d: 0.25, n: 60, syl: 'tas ', line: 2 },
+        { b: 15.0, d: 1.0, n: 72, syl: 'fe-', line: 2 },
+        { b: 16.0, d: 1.0, n: 69, syl: 'li-', line: 2 },
+        { b: 17.0, d: 1.0, n: 65, syl: 'ci-', line: 2 },
+        { b: 18.0, d: 1.0, n: 64, syl: 'da-', line: 2 },
+        { b: 19.0, d: 1.5, n: 62, syl: 'des,', line: 2 },
+
+        // Frase 4
+        { b: 20.5, d: 0.75, n: 70, syl: 'Mui-', line: 3 },
+        { b: 21.25, d: 0.25, n: 70, syl: 'tos ', line: 3 },
+        { b: 21.5, d: 1.0, n: 69, syl: 'a-', line: 3 },
+        { b: 22.5, d: 1.0, n: 65, syl: 'nos ', line: 3 },
+        { b: 23.5, d: 1.0, n: 67, syl: 'de ', line: 3 },
+        { b: 24.5, d: 2.5, n: 65, syl: 'vi-da!', line: 3 },
+      ];
+
+      const linesMap = [[], [], [], []];
+
+      melodyData.forEach(item => {
+        const startTime = item.b * beat;
+        const duration = item.d * beat;
+        notes.push({
+          channel: 0,
+          note: item.n,
+          velocity: 100,
+          startTime,
+          endTime: startTime + duration * 0.95,
+          duration: duration * 0.95
+        });
+        linesMap[item.line].push({
+          text: item.syl,
+          startTime,
+          endTime: startTime + duration
+        });
+      });
+
+      notes.sort((a, b) => a.startTime - b.startTime);
+
+      const lyricLines = linesMap.map(syllables => ({
+        syllables,
+        startTime: syllables[0].startTime,
+        endTime: syllables[syllables.length - 1].endTime
+      }));
+
+      return {
+        status: 'ok',
+        fileName: 'Parabéns pra Você (Demo Videokê).kar',
+        ext: 'kar',
+        bpm: 115,
+        notes,
+        lyricLines,
+        melodyChannel: 0,
+        duration: 28 * beat
+      };
+    }
+
+    /**
+     * ============================================================================
+     * 3. SINTETIZADOR MULTI-INSTRUMENTO WEB AUDIO API
+     * ============================================================================
+     */
+    class MidiWebSynth {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.volume = 0.8;
+        this.activeVoices = new Set();
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.volume;
+
+          // Compressor suave para evitar distorção em acordes cheios
+          const compressor = this.ctx.createDynamicsCompressor();
+          compressor.threshold.value = -14;
+          compressor.knee.value = 18;
+          compressor.ratio.value = 4;
+          compressor.attack.value = 0.005;
+          compressor.release.value = 0.15;
+
+          this.masterGain.connect(compressor);
+          compressor.connect(this.ctx.destination);
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      setVolume(val) {
+        this.volume = val;
+        if (this.masterGain && this.ctx) {
+          this.masterGain.gain.setTargetAtTime(val, this.ctx.currentTime, 0.02);
+        }
+      }
+
+      midiToFreq(midiNote) {
+        return 440 * Math.pow(2, (midiNote - 69) / 12);
+      }
+
+      playNote(channel, midiNote, velocity, durationSec, isMelodyChannel) {
+        this.init();
+        const now = this.ctx.currentTime;
+        const velGain = (velocity / 127) * 0.28;
+
+        // Canal 9 (10 no MIDI): Percussão Sintetizada
+        if (channel === 9) {
+          this.playDrum(midiNote, velGain, now);
+          return;
+        }
+
+        const freq = this.midiToFreq(midiNote);
+        const osc = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gainNode = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+
+        // Seleção de timbre por função musical
+        if (isMelodyChannel) {
+          // Melodia Guia: Timbre claro estilo Flauta / Lead quente
+          osc.type = 'triangle';
+          osc2.type = 'sine';
+          osc2.frequency.setValueAtTime(freq * 2, now); // Harmônico de oitava sutil
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(2800, now);
+        } else if (midiNote < 52 || channel === 1) {
+          // Baixo elétrico redondo
+          osc.type = 'triangle';
+          osc2.type = 'sine';
+          osc2.frequency.setValueAtTime(freq, now);
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(750, now);
+        } else {
+          // Piano elétrico / Cordas de acompanhamento
+          osc.type = 'sine';
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(freq * 1.002, now); // Leve chorus
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1900, now);
+        }
+
+        osc.frequency.setValueAtTime(freq, now);
+
+        const subGain = this.ctx.createGain();
+        subGain.gain.value = isMelodyChannel ? 0.22 : 0.35;
+
+        // Envelope ADSR musical
+        const attack = isMelodyChannel ? 0.025 : 0.015;
+        const release = Math.min(0.25, durationSec * 0.4);
+        const stopTime = now + durationSec + release;
+
+        gainNode.gain.setValueAtTime(0.0001, now);
+        gainNode.gain.linearRampToValueAtTime(velGain * (isMelodyChannel ? 1.25 : 0.85), now + attack);
+        gainNode.gain.exponentialRampToValueAtTime(Math.max(0.0001, velGain * 0.55), now + durationSec);
+        gainNode.gain.exponentialRampToValueAtTime(0.0001, stopTime);
+
+        osc.connect(filter);
+        osc2.connect(subGain);
+        subGain.connect(filter);
+        filter.connect(gainNode);
+        gainNode.connect(this.masterGain);
+
+        osc.start(now);
+        osc2.start(now);
+        osc.stop(stopTime + 0.02);
+        osc2.stop(stopTime + 0.02);
+
+        const voice = { osc, osc2, gainNode };
+        this.activeVoices.add(voice);
+        osc.onended = () => this.activeVoices.delete(voice);
+      }
+
+      playDrum(note, velGain, now) {
+        if (note === 35 || note === 36) {
+          // Bumbo (Kick)
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(135, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.12);
+          gain.gain.setValueAtTime(velGain * 1.4, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + 0.2);
+        } else {
+          // Chimbal / Caixa leve (Ruído branco filtrado)
+          const bufferSize = this.ctx.sampleRate * 0.08;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = (note === 38 || note === 40) ? 'bandpass' : 'highpass';
+          filter.frequency.value = (note === 38 || note === 40) ? 1400 : 6500;
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(velGain * 0.65, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.masterGain);
+          noise.start(now);
+        }
+      }
+
+      stopAll() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        this.activeVoices.forEach(v => {
+          try {
+            v.gainNode.gain.cancelScheduledValues(now);
+            v.gainNode.gain.setTargetAtTime(0.0001, now, 0.015);
+            v.osc.stop(now + 0.05);
+            v.osc2.stop(now + 0.05);
+          } catch (e) {}
+        });
+        this.activeVoices.clear();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 4. CONTROLADOR PRINCIPAL DO PLAYER DE VIDEOKÊ
+     * ============================================================================
+     */
+    const synth = new MidiWebSynth();
+
+    const state = {
+      playlist: [],
+      currentIndex: -1,
+      song: null,
+      isPlaying: false,
+      currentTime: 0,
+      lastFrameTime: 0,
+      nextNoteIndex: 0,
+      transpose: 0,      // -6 a +6 semitons
+      tempoRate: 1.0,    // 0.80 a 1.20
+      guideEnabled: true
+    };
+
+    // Referências DOM
+    const el = {
+      fileInput: document.getElementById('fileInput'),
+      dropZone: document.getElementById('dropZone'),
+      dragOverlay: document.getElementById('dragOverlay'),
+      btnDemo: document.getElementById('btnDemo'),
+      btnEmptyDemo: document.getElementById('btnEmptyDemo'),
+      btnNoticeDemo: document.getElementById('btnNoticeDemo'),
+      btnCloseNotice: document.getElementById('btnCloseNotice'),
+      noticeBox: document.getElementById('noticeBox'),
+      noticeTitle: document.getElementById('noticeTitle'),
+      noticeText: document.getElementById('noticeText'),
+      extractedTextContainer: document.getElementById('extractedTextContainer'),
+      formatTag: document.getElementById('formatTag'),
+      songTitle: document.getElementById('songTitle'),
+      songBpm: document.getElementById('songBpm'),
+      melodyChannelInfo: document.getElementById('melodyChannelInfo'),
+      emptyState: document.getElementById('emptyState'),
+      activeLyricsContainer: document.getElementById('activeLyricsContainer'),
+      countdownDots: document.getElementById('countdownDots'),
+      dots: [
+        document.getElementById('dot1'),
+        document.getElementById('dot2'),
+        document.getElementById('dot3'),
+        document.getElementById('dot4')
+      ],
+      currentLineDisplay: document.getElementById('currentLineDisplay'),
+      nextLineDisplay: document.getElementById('nextLineDisplay'),
+      btnPlayPause: document.getElementById('btnPlayPause'),
+      iconPlay: document.getElementById('iconPlay'),
+      iconPause: document.getElementById('iconPause'),
+      btnStop: document.getElementById('btnStop'),
+      seekBar: document.getElementById('seekBar'),
+      currentTimeLabel: document.getElementById('currentTimeLabel'),
+      totalTimeLabel: document.getElementById('totalTimeLabel'),
+      btnGuideMelody: document.getElementById('btnGuideMelody'),
+      guideIndicator: document.getElementById('guideIndicator'),
+      btnToneDown: document.getElementById('btnToneDown'),
+      btnToneUp: document.getElementById('btnToneUp'),
+      toneValue: document.getElementById('toneValue'),
+      btnTempoDown: document.getElementById('btnTempoDown'),
+      btnTempoUp: document.getElementById('btnTempoUp'),
+      tempoValue: document.getElementById('tempoValue'),
+      volumeSlider: document.getElementById('volumeSlider'),
+      btnTogglePlaylist: document.getElementById('btnTogglePlaylist'),
+      playlistDrawer: document.getElementById('playlistDrawer'),
+      playlistItems: document.getElementById('playlistItems'),
+      playlistBadge: document.getElementById('playlistBadge'),
+      playlistCountText: document.getElementById('playlistCountText'),
+      btnClearPlaylist: document.getElementById('btnClearPlaylist')
+    };
+
+    // Formata segundos em MM:SS
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    // Adiciona arquivos à playlist e carrega o primeiro se necessário
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList);
+      if (!files.length) return;
+
+      let firstNewIndex = -1;
+
+      for (const file of files) {
+        const buffer = await file.arrayBuffer();
+        const parsed = KaraokeParser.parseBuffer(buffer, file.name);
+        state.playlist.push(parsed);
+        if (firstNewIndex === -1) firstNewIndex = state.playlist.length - 1;
+      }
+
+      renderPlaylist();
+
+      if (state.currentIndex === -1 || files.length === 1) {
+        loadSongFromPlaylist(firstNewIndex, true);
+      }
+    }
+
+    function loadSongFromPlaylist(index, autoPlay = false) {
+      if (index < 0 || index >= state.playlist.length) return;
+      stopPlayback();
+
+      state.currentIndex = index;
+      const item = state.playlist[index];
+      renderPlaylist();
+
+      // Verifica se é um .ST3 compactado/criptografado sem MThd
+      if (item.status === 'encrypted_st3') {
+        state.song = null;
+        el.formatTag.textContent = 'ST3 PROTEGIDO';
+        el.formatTag.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300';
+        el.songTitle.textContent = item.fileName;
+
+        el.noticeTitle.textContent = `Arquivo "${item.fileName}" em formato .ST3 compactado`;
+        el.noticeText.textContent = 'Este arquivo utiliza a compressão proprietária fechada do software Real Orche (sem cabeçalho MIDI MThd exposto), o que impede a leitura direta das notas musicais no navegador. Clique abaixo para testar o player imediatamente com a música de demonstração!';
+
+        if (item.extractedText && item.extractedText.length > 5) {
+          el.extractedTextContainer.textContent = `Trechos de texto encontrados no arquivo:\n${item.extractedText}`;
+          el.extractedTextContainer.classList.remove('hidden');
+        } else {
+          el.extractedTextContainer.classList.add('hidden');
+        }
+
+        el.noticeBox.classList.remove('hidden');
+        el.emptyState.classList.remove('hidden');
+        el.activeLyricsContainer.classList.add('hidden');
+        return;
+      }
+
+      // Música válida carregada!
+      el.noticeBox.classList.add('hidden');
+      state.song = item;
+      state.currentTime = 0;
+      state.nextNoteIndex = 0;
+
+      // Atualiza metadados na interface
+      el.formatTag.textContent = item.isEmbeddedSt3 ? 'ST3 (MIDI)' : item.ext.toUpperCase();
+      el.formatTag.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-sky-500/20 text-sky-300';
+      el.songTitle.textContent = item.fileName.replace(/\.[^/.]+$/, '');
+      el.songBpm.textContent = `${Math.round(item.bpm * state.tempoRate)} BPM`;
+      el.melodyChannelInfo.textContent = `Guia: Canal ${item.melodyChannel + 1}`;
+
+      el.seekBar.max = item.duration;
+      el.seekBar.value = 0;
+      el.currentTimeLabel.textContent = '00:00';
+      el.totalTimeLabel.textContent = formatTime(item.duration);
+
+      el.emptyState.classList.add('hidden');
+      el.activeLyricsContainer.classList.remove('hidden');
+
+      updateLyricsDisplay(0);
+
+      if (autoPlay) {
+        startPlayback();
+      }
+    }
+
+    function loadDemoSong(autoPlay = true) {
+      const demo = createDemoSong();
+      state.playlist.push(demo);
+      renderPlaylist();
+      loadSongFromPlaylist(state.playlist.length - 1, autoPlay);
+    }
+
+    // Controles de Play / Pause / Stop
+    function startPlayback() {
+      if (!state.song) {
+        loadDemoSong(true);
+        return;
+      }
+      synth.init();
+      if (state.currentTime >= state.song.duration) {
+        state.currentTime = 0;
+        state.nextNoteIndex = 0;
+      }
+      state.isPlaying = true;
+      state.lastFrameTime = performance.now();
+      updatePlayButtonUI();
+      requestAnimationFrame(playbackLoop);
+    }
+
+    function pausePlayback() {
+      state.isPlaying = false;
+      synth.stopAll();
+      updatePlayButtonUI();
+    }
+
+    function stopPlayback() {
+      state.isPlaying = false;
+      state.currentTime = 0;
+      state.nextNoteIndex = 0;
+      synth.stopAll();
+      updatePlayButtonUI();
+      el.seekBar.value = 0;
+      el.currentTimeLabel.textContent = '00:00';
+      if (state.song) updateLyricsDisplay(0);
+    }
+
+    function updatePlayButtonUI() {
+      if (state.isPlaying) {
+        el.iconPlay.classList.add('hidden');
+        el.iconPause.classList.remove('hidden');
+      } else {
+        el.iconPlay.classList.remove('hidden');
+        el.iconPause.classList.add('hidden');
+      }
+    }
+
+    // Loop Principal em Tempo Real (60 FPS)
+    function playbackLoop(now) {
+      if (!state.isPlaying || !state.song) return;
+
+      const dt = ((now - state.lastFrameTime) / 1000) * state.tempoRate;
+      state.lastFrameTime = now;
+      state.currentTime += dt;
+
+      // Dispara notas MIDI agendadas até o instante atual
+      const notes = state.song.notes;
+      while (state.nextNoteIndex < notes.length && notes[state.nextNoteIndex].startTime <= state.currentTime) {
+        const n = notes[state.nextNoteIndex];
+        state.nextNoteIndex++;
+
+        const isMelody = (n.channel === state.song.melodyChannel);
+        if (isMelody && !state.guideEnabled) continue;
+
+        const transposedNote = n.channel === 9
+          ? n.note
+          : Math.max(21, Math.min(108, n.note + state.transpose));
+
+        const adjustedDur = n.duration / state.tempoRate;
+        synth.playNote(n.channel, transposedNote, n.velocity, adjustedDur, isMelody);
+      }
+
+      // Atualiza barra de tempo e visor de letras
+      el.seekBar.value = state.currentTime;
+      el.currentTimeLabel.textContent = formatTime(state.currentTime);
+      updateLyricsDisplay(state.currentTime);
+
+      // Fim da música
+      if (state.currentTime >= state.song.duration) {
+        stopPlayback();
+        // Avança automaticamente para a próxima música válida da fila, se houver
+        if (state.currentIndex + 1 < state.playlist.length) {
+          loadSongFromPlaylist(state.currentIndex + 1, true);
+        }
+        return;
+      }
+
+      requestAnimationFrame(playbackLoop);
+    }
+
+    // Renderização Sincronizada das Letras e Contagem Regressiva
+    function updateLyricsDisplay(time) {
+      const lines = state.song?.lyricLines || [];
+
+      if (!lines.length) {
+        el.currentLineDisplay.innerHTML = '<span class="text-slate-400 text-2xl sm:text-3xl font-medium">♪ Música Instrumental (sem letra embutida) ♪</span>';
+        el.nextLineDisplay.textContent = '';
+        el.countdownDots.classList.add('opacity-0');
+        return;
+      }
+
+      // Localiza qual linha está ativa ou prestes a começar
+      let activeIdx = 0;
+      for (let i = 0; i < lines.length; i++) {
+        if (time <= lines[i].endTime + 0.35) {
+          activeIdx = i;
+          break;
+        }
+        if (i === lines.length - 1) activeIdx = i;
+      }
+
+      const currLine = lines[activeIdx];
+      const nextLine = lines[activeIdx + 1];
+
+      // Contagem regressiva (bolinhas • • • •) antes da entrada da voz
+      const timeUntilLine = currLine.startTime - time;
+      if (timeUntilLine > 0.1 && timeUntilLine <= 3.2) {
+        el.countdownDots.classList.remove('opacity-0');
+        const step = Math.ceil(timeUntilLine / 0.75); // 4, 3, 2, 1
+        el.dots.forEach((dot, idx) => {
+          const dotNumber = 4 - idx;
+          if (dotNumber <= step) {
+            dot.className = 'w-4 h-4 rounded-full bg-amber-400 shadow-lg shadow-amber-400/60 scale-110 transition-all duration-150';
+          } else {
+            dot.className = 'w-4 h-4 rounded-full bg-slate-800 transition-all duration-150';
+          }
+        });
+      } else {
+        el.countdownDots.classList.add('opacity-0');
+      }
+
+      // Monta HTML da linha atual com preenchimento progressivo sílaba a sílaba
+      let html = '';
+      for (const syl of currLine.syllables) {
+        const displayTxt = syl.text.replace(/ /g, '&nbsp;');
+        if (time >= syl.endTime) {
+          html += `<span class="syllable-done">${displayTxt}</span>`;
+        } else if (time >= syl.startTime) {
+          const pct = Math.min(100, Math.max(0, ((time - syl.startTime) / (syl.endTime - syl.startTime)) * 100));
+          html += `<span class="syllable-active" style="--fill: ${pct.toFixed(1)}%">${displayTxt}</span>`;
+        } else {
+          html += `<span class="syllable-pending">${displayTxt}</span>`;
+        }
+      }
+      el.currentLineDisplay.innerHTML = html;
+
+      // Exibe próxima frase como prévia
+      if (nextLine) {
+        el.nextLineDisplay.textContent = nextLine.syllables.map(s => s.text).join('');
+      } else {
+        el.nextLineDisplay.textContent = '••• Fim da letra •••';
+      }
+    }
+
+    // Renderiza lista lateral da fila de músicas
+    function renderPlaylist() {
+      const count = state.playlist.length;
+      el.playlistCountText.textContent = `(${count})`;
+
+      if (count > 0) {
+        el.playlistBadge.textContent = count;
+        el.playlistBadge.classList.remove('hidden');
+      } else {
+        el.playlistBadge.classList.add('hidden');
+      }
+
+      if (count === 0) {
+        el.playlistItems.innerHTML = '<li class="text-xs text-slate-500 text-center py-8">Nenhuma música na fila.</li>';
+        return;
+      }
+
+      el.playlistItems.innerHTML = state.playlist.map((item, idx) => {
+        const isCurrent = idx === state.currentIndex;
+        const cleanName = item.fileName.replace(/\.[^/.]+$/, '');
+        const badge = item.status === 'encrypted_st3'
+          ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">ST3*</span>'
+          : `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 uppercase">${item.ext}</span>`;
+
+        return `
+          <li data-idx="${idx}" class="playlist-row cursor-pointer px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 transition ${isCurrent ? 'bg-sky-500/15 border border-sky-500/40 text-white' : 'hover:bg-slate-800/70 text-slate-300'}">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-xs font-mono text-slate-500 w-4">${idx + 1}.</span>
+              <span class="text-xs font-medium truncate">${cleanName}</span>
+            </div>
+            ${badge}
+          </li>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.playlist-row').forEach(row => {
+        row.addEventListener('click', () => {
+          const idx = parseInt(row.getAttribute('data-idx'), 10);
+          loadSongFromPlaylist(idx, true);
+        });
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 5. EVENTOS DE INTERFACE E INTERAÇÃO DO USUÁRIO
+     * ============================================================================
+     */
+    el.fileInput.addEventListener('change', (e) => {
+      handleFiles(e.target.files);
+      e.target.value = '';
+    });
+
+    // Drag and Drop na janela inteira
+    let dragCounter = 0;
+    window.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter++;
+      el.dragOverlay.classList.remove('hidden');
+    });
+    window.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragCounter--;
+      if (dragCounter <= 0) {
+        dragCounter = 0;
+        el.dragOverlay.classList.add('hidden');
+      }
+    });
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      el.dragOverlay.classList.add('hidden');
+      if (e.dataTransfer?.files?.length) {
+        handleFiles(e.dataTransfer.files);
+      }
+    });
+
+    // Botões Demo e Avisos
+    el.btnDemo.addEventListener('click', () => loadDemoSong(true));
+    el.btnEmptyDemo.addEventListener('click', () => loadDemoSong(true));
+    el.btnNoticeDemo.addEventListener('click', () => loadDemoSong(true));
+    el.btnCloseNotice.addEventListener('click', () => el.noticeBox.classList.add('hidden'));
+
+    // Play / Pause / Stop
+    el.btnPlayPause.addEventListener('click', () => {
+      if (state.isPlaying) pausePlayback();
+      else startPlayback();
+    });
+
+    el.btnStop.addEventListener('click', stopPlayback);
+
+    // Barra de Progresso (Seek)
+    el.seekBar.addEventListener('input', (e) => {
+      if (!state.song) return;
+      const targetTime = parseFloat(e.target.value);
+      state.currentTime = targetTime;
+      synth.stopAll();
+
+      // Reposiciona ponteiro de notas MIDI
+      state.nextNoteIndex = state.song.notes.findIndex(n => n.startTime >= targetTime);
+      if (state.nextNoteIndex === -1) state.nextNoteIndex = state.song.notes.length;
+
+      el.currentTimeLabel.textContent = formatTime(targetTime);
+      updateLyricsDisplay(targetTime);
+    });
+
+    // Melodia Guia Toggle
+    el.btnGuideMelody.addEventListener('click', () => {
+      state.guideEnabled = !state.guideEnabled;
+      if (state.guideEnabled) {
+        el.btnGuideMelody.className = 'px-3 py-2 rounded-xl bg-sky-500/15 border border-sky-500/40 text-sky-300 text-xs font-semibold flex items-center gap-2 transition hover:bg-sky-500/25';
+        el.btnGuideMelody.innerHTML = '<span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span><span>Melodia Guia: ON</span>';
+      } else {
+        el.btnGuideMelody.className = 'px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 text-xs font-semibold flex items-center gap-2 transition hover:bg-slate-800';
+        el.btnGuideMelody.innerHTML = '<span class="w-2 h-2 rounded-full bg-slate-600"></span><span>Melodia Guia: OFF</span>';
+      }
+    });
+
+    // Controle de Tom (-6 a +6)
+    const updateToneUI = () => {
+      el.toneValue.textContent = state.transpose > 0 ? `+${state.transpose}` : `${state.transpose}`;
+    };
+    el.btnToneDown.addEventListener('click', () => {
+      if (state.transpose > -6) { state.transpose--; updateToneUI(); }
+    });
+    el.btnToneUp.addEventListener('click', () => {
+      if (state.transpose < 6) { state.transpose++; updateToneUI(); }
+    });
+
+    // Controle de Andamento / Velocidade (80% a 120%)
+    const updateTempoUI = () => {
+      const pct = Math.round(state.tempoRate * 100);
+      el.tempoValue.textContent = `${pct}%`;
+      if (state.song) {
+        el.songBpm.textContent = `${Math.round(state.song.bpm * state.tempoRate)} BPM`;
+      }
+    };
+    el.btnTempoDown.addEventListener('click', () => {
+      if (state.tempoRate > 0.81) {
+        state.tempoRate = Math.round((state.tempoRate - 0.05) * 100) / 100;
+        updateTempoUI();
+      }
+    });
+    el.btnTempoUp.addEventListener('click', () => {
+      if (state.tempoRate < 1.19) {
+        state.tempoRate = Math.round((state.tempoRate + 0.05) * 100) / 100;
+        updateTempoUI();
+      }
+    });
+
+    // Volume Geral
+    el.volumeSlider.addEventListener('input', (e) => {
+      synth.setVolume(parseFloat(e.target.value));
+    });
+
+    // Drawer da Fila / Playlist
+    el.btnTogglePlaylist.addEventListener('click', () => {
+      el.playlistDrawer.classList.toggle('hidden');
+    });
+
+    el.btnClearPlaylist.addEventListener('click', () => {
+      stopPlayback();
+      state.playlist = [];
+      state.currentIndex = -1;
+      state.song = null;
+      el.songTitle.textContent = 'Nenhuma música carregada';
+      el.formatTag.textContent = 'PRONTO';
+      el.formatTag.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-slate-800 text-slate-300';
+      el.emptyState.classList.remove('hidden');
+      el.activeLyricsContainer.classList.add('hidden');
+      el.noticeBox.classList.add('hidden');
+      renderPlaylist();
+    });
+
+    // Atalho de teclado: Espaço para Play/Pause
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && document.activeElement.tagName !== 'BUTTON') {
+        e.preventDefault();
+        if (state.isPlaying) pausePlayback();
+        else startPlayback();
+      }
+    });
+  </script>
+</body>
+</html>
